@@ -1,0 +1,257 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  MapPin, 
+  Navigation, 
+  Clock, 
+  Utensils, 
+  Info, 
+  Calendar, 
+  Camera, 
+  ChevronRight, 
+  ChevronLeft,
+  Train,
+  ShoppingBag,
+  Star,
+  Coffee,
+  Anchor
+} from 'lucide-react';
+
+// Datos consolidados del itinerario
+const ITINERARY_DATA = [
+  {
+    day: "Vie 27 Mar",
+    title: "Llegada a Fulham",
+    center: [51.35, -0.18],
+    zoom: 10,
+    events: [
+      { time: "20:10", title: "Gatwick", desc: "Tren Southern a Victoria.", lat: 51.1537, lng: -0.1821, type: "transport" },
+      { time: "21:30", title: "Victoria Station", desc: "District Line a Parsons Green.", lat: 51.4952, lng: -0.1439, type: "transport" },
+      { time: "22:15", title: "Parsons Green", desc: "Llegada al alojamiento.", lat: 51.4753, lng: -0.2014, type: "hotel" },
+      { time: "Cena", title: "Pappa Ciccia", desc: "Pizza familiar en Fulham.", lat: 51.4765, lng: -0.2030, type: "food" }
+    ]
+  },
+  {
+    day: "Sáb 28 Mar",
+    title: "Iconos y Barco",
+    center: [51.505, -0.11],
+    zoom: 13,
+    events: [
+      { time: "10:30", title: "Buckingham Palace", desc: "Parque St. James.", lat: 51.5014, lng: -0.1419, type: "sight" },
+      { time: "12:00", title: "Trafalgar Square", desc: "Inicio Free Tour.", lat: 51.5081, lng: -0.1248, type: "sight" },
+      { time: "14:00", title: "PizzaExpress", desc: "Comida familiar.", lat: 51.4965, lng: -0.1425, type: "food" },
+      { time: "16:00", title: "Uber Boat", desc: "Paseo por el río.", lat: 51.5011, lng: -0.1228, type: "transport" },
+      { time: "17:30", title: "Sky Garden", desc: "Vistas espectaculares.", lat: 51.5117, lng: -0.0837, type: "sight" }
+    ]
+  },
+  {
+    day: "Dom 29 Mar",
+    title: "Ciencia y Harrods",
+    center: [51.496, -0.17],
+    zoom: 14,
+    events: [
+      { time: "10:15", title: "M. Historia Natural", desc: "Dinosaurios.", lat: 51.4967, lng: -0.1764, type: "sight" },
+      { time: "13:00", title: "Franco Manca", desc: "Comida rápida y buena.", lat: 51.4942, lng: -0.1740, type: "food" },
+      { time: "14:30", title: "Museo de Ciencias", desc: "Tecnología y espacio.", lat: 51.4975, lng: -0.1747, type: "sight" },
+      { time: "17:00", title: "Harrods", desc: "Juguetes y lujo.", lat: 51.4994, lng: -0.1632, type: "shopping" }
+    ]
+  },
+  {
+    day: "Lun 30 Mar",
+    title: "Camden y West End",
+    center: [51.52, -0.13],
+    zoom: 12,
+    events: [
+      { time: "10:30", title: "Camden Market", desc: "Mercados y ambiente.", lat: 51.5415, lng: -0.1466, type: "sight" },
+      { time: "15:30", title: "Regent St / Hamleys", desc: "Juguetería gigante.", lat: 51.5126, lng: -0.1396, type: "shopping" },
+      { time: "18:00", title: "Piccadilly Circus", desc: "M&M's World y luces.", lat: 51.5101, lng: -0.1342, type: "sight" }
+    ]
+  },
+  {
+    day: "Mar 31 Mar",
+    title: "Regreso",
+    center: [51.48, -0.3],
+    zoom: 11,
+    events: [
+      { time: "09:30", title: "Fulham Kitchen", desc: "Desayuno inglés.", lat: 51.478, lng: -0.211, type: "food" },
+      { time: "11:45", title: "Ruta Heathrow", desc: "Piccadilly Line.", lat: 51.492, lng: -0.193, type: "transport" },
+      { time: "15:00", title: "Aeropuerto", desc: "Vuelo final.", lat: 51.4700, lng: -0.4543, type: "transport" }
+    ]
+  }
+];
+
+const EventIcon = ({ type }) => {
+  switch (type) {
+    case 'transport': return <Train size={18} className="text-blue-500" />;
+    case 'food': return <Utensils size={18} className="text-orange-500" />;
+    case 'hotel': return <MapPin size={18} className="text-red-500" />;
+    case 'shopping': return <ShoppingBag size={18} className="text-purple-500" />;
+    default: return <Camera size={18} className="text-indigo-500" />;
+  }
+};
+
+const MapView = ({ currentDayData, activeEventIndex, onEventSelect }) => {
+  const mapRef = useRef(null);
+  const [map, setMap] = useState(null);
+  const markersRef = useRef([]);
+
+  useEffect(() => {
+    // Carga de Leaflet desde CDN
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+    document.head.appendChild(link);
+
+    const script = document.createElement('script');
+    script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+    script.async = true;
+    script.onload = () => {
+      if (mapRef.current && !map) {
+        const L = window.L;
+        const newMap = L.map(mapRef.current, { zoomControl: false }).setView(currentDayData.center, currentDayData.zoom);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+          attribution: '© OpenStreetMap'
+        }).addTo(newMap);
+        L.control.zoom({ position: 'bottomright' }).addTo(newMap);
+        setMap(newMap);
+      }
+    };
+    document.head.appendChild(script);
+  }, []);
+
+  useEffect(() => {
+    if (!map || !window.L) return;
+    const L = window.L;
+
+    // Limpieza
+    markersRef.current.forEach(m => m.remove());
+    markersRef.current = [];
+
+    // Línea de ruta
+    const points = currentDayData.events.map(e => [e.lat, e.lng]);
+    const line = L.polyline(points, { color: '#6366f1', weight: 2, dashArray: '5, 8', opacity: 0.6 }).addTo(map);
+    markersRef.current.push(line);
+
+    // Marcadores
+    currentDayData.events.forEach((event, idx) => {
+      const icon = L.divIcon({
+        className: 'marker-icon',
+        html: `<div class="w-8 h-8 rounded-full border-2 border-white flex items-center justify-center text-white font-bold shadow-lg transition-all ${
+          idx === activeEventIndex ? 'bg-rose-500 scale-125' : 'bg-indigo-600'
+        }">${idx + 1}</div>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+      });
+
+      const m = L.marker([event.lat, event.lng], { icon })
+        .addTo(map)
+        .on('click', () => onEventSelect(idx));
+      markersRef.current.push(m);
+    });
+
+    if (activeEventIndex === null) {
+      map.flyTo(currentDayData.center, currentDayData.zoom, { duration: 1 });
+    }
+  }, [currentDayData, map, activeEventIndex]);
+
+  useEffect(() => {
+    if (map && activeEventIndex !== null) {
+      const e = currentDayData.events[activeEventIndex];
+      map.flyTo([e.lat, e.lng], 16, { duration: 0.8 });
+    }
+  }, [activeEventIndex]);
+
+  return <div ref={mapRef} className="w-full h-full rounded-2xl border-4 border-white shadow-xl" />;
+};
+
+export default function App() {
+  const [dayIdx, setDayIdx] = useState(0);
+  const [activeEvent, setActiveEvent] = useState(null);
+  const currentDay = ITINERARY_DATA[dayIdx];
+
+  return (
+    <div className="flex flex-col h-screen bg-slate-50 text-slate-900 font-sans overflow-hidden">
+      {/* Header */}
+      <header className="bg-white border-b p-4 flex flex-col sm:flex-row justify-between items-center gap-4 shadow-sm z-10">
+        <div className="flex items-center gap-3">
+          <div className="bg-indigo-600 p-2 rounded-lg text-white">
+            <Navigation size={24} />
+          </div>
+          <h1 className="text-xl font-extrabold tracking-tight">LONDRES '26</h1>
+        </div>
+
+        <div className="flex items-center bg-slate-100 rounded-xl p-1 border">
+          <button onClick={() => {setDayIdx((dayIdx-1+5)%5); setActiveEvent(null)}} className="p-2 hover:bg-white rounded-lg transition-all"><ChevronLeft size={20}/></button>
+          <div className="px-6 text-center min-w-[160px]">
+            <span className="block text-[10px] font-bold text-indigo-600 uppercase tracking-widest">{currentDay.day}</span>
+            <span className="block font-bold text-sm">{currentDay.title}</span>
+          </div>
+          <button onClick={() => {setDayIdx((dayIdx+1)%5); setActiveEvent(null)}} className="p-2 hover:bg-white rounded-lg transition-all"><ChevronRight size={20}/></button>
+        </div>
+      </header>
+
+      {/* Main */}
+      <main className="flex-1 flex flex-col md:flex-row overflow-hidden p-4 gap-4">
+        {/* Listado */}
+        <div className="w-full md:w-80 flex flex-col gap-3 overflow-y-auto pr-2 custom-scroll">
+          {currentDay.events.map((e, idx) => (
+            <button
+              key={idx}
+              onClick={() => setActiveEvent(idx)}
+              className={`text-left p-3 rounded-xl border-2 transition-all flex gap-3 items-center ${
+                activeEvent === idx ? 'bg-white border-rose-400 shadow-md ring-2 ring-rose-50' : 'bg-white/60 border-transparent hover:border-slate-200'
+              }`}
+            >
+              <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 font-bold ${activeEvent === idx ? 'bg-rose-500 text-white' : 'bg-slate-200 text-slate-500'}`}>
+                {idx + 1}
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 mb-0.5">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase">{e.time}</span>
+                  <EventIcon type={e.type} />
+                </div>
+                <h3 className="font-bold text-sm truncate">{e.title}</h3>
+                <p className="text-[11px] text-slate-500 line-clamp-1 leading-tight">{e.desc}</p>
+              </div>
+            </button>
+          ))}
+          
+          {dayIdx === 1 && (
+            <div className="bg-amber-50 border border-amber-200 p-4 rounded-xl mt-2">
+              <p className="text-[11px] text-amber-800 font-bold leading-tight flex items-center gap-2">
+                <Info size={14}/> ¡RESERVAR SKY GARDEN EL 9 DE MARZO!
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Mapa */}
+        <div className="flex-1 min-h-[300px] relative">
+          <MapView 
+            currentDayData={currentDay} 
+            activeEventIndex={activeEvent} 
+            onEventSelect={setActiveEvent} 
+          />
+          {activeEvent !== null && (
+            <button 
+              onClick={() => setActiveEvent(null)}
+              className="absolute top-4 left-4 z-[1000] bg-white px-3 py-1.5 rounded-full shadow-lg text-[11px] font-bold flex items-center gap-2 hover:bg-slate-50"
+            >
+              <Navigation size={14} className="text-indigo-600 rotate-45"/> Ver todo el día
+            </button>
+          )}
+        </div>
+      </main>
+
+      {/* Footer */}
+      <footer className="bg-slate-900 text-white/50 p-2 text-[10px] font-bold uppercase tracking-widest text-center border-t border-slate-800">
+        Recordatorio: Oyster para niños con "Young Visitor Discount" en Parsons Green
+      </footer>
+
+      <style>{`
+        .custom-scroll::-webkit-scrollbar { width: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .marker-icon { background: none !important; border: none !important; }
+      `}</style>
+    </div>
+  );
+}
